@@ -33,6 +33,8 @@ import json
 import math
 import os
 import re
+import shutil
+import subprocess
 import time
 import urllib.error
 import urllib.parse
@@ -75,11 +77,65 @@ class ApiError(Exception):
         self.body = body
 
 
+def _curl_json(method: str, url: str, key: str,
+               payload: dict | None) -> tuple[int, Any]:
+    """predicted.gg transport via curl: some proxies truncate large
+    chunked responses to urllib (observed on /v1/instruments) while
+    curl reads them cleanly. The bearer key goes through a pipe fd
+    config, never argv. Raises ApiError on HTTP >= 400."""
+    read_fd, write_fd = os.pipe()
+    config = (f'header = "Authorization: Bearer {key}"\n'
+              'header = "Accept: application/json"\n'
+              f'header = "User-Agent: {UA}"\n')
+    if payload is not None:
+        config += 'header = "Content-Type: application/json"\n'
+    os.write(write_fd, config.encode())
+    os.close(write_fd)
+    args = ["curl", "-sS", "-m", "30", "-K", f"/dev/fd/{read_fd}",
+            "-X", method, "-w", "\n%{http_code}"]
+    stdin = None
+    if payload is not None:
+        args += ["--data-binary", "@-"]
+        stdin = json.dumps(payload).encode()
+    args.append(url)
+    try:
+        proc = subprocess.run(args, input=stdin, capture_output=True,
+                              timeout=40, pass_fds=(read_fd,))
+    finally:
+        os.close(read_fd)
+    if proc.returncode != 0:
+        raise RuntimeError(f"curl rc={proc.returncode}: "
+                           f"{proc.stderr.decode(errors='replace')[:160]}")
+    body, _, code = proc.stdout.rpartition(b"\n")
+    status = int(code or 0)
+    text = body.decode(errors="replace")
+    if status >= 400:
+        raise ApiError(status, text)
+    return status, json.loads(text) if text else {}
+
+
 def http_json(method: str, url: str, key: str | None = None,
-              payload: dict | None = None, retries: int = 3) -> tuple[int, Any]:
-    """JSON HTTP with retry on connection drops (the instruments route
-    occasionally truncates chunked responses) and 429/503 backoff.
+              payload: dict | None = None, retries: int = 5) -> tuple[int, Any]:
+    """JSON HTTP with retry on connection drops and 429/503 backoff.
+    predicted.gg calls prefer the curl transport when available.
     POSTs are only retried by callers that pass an idempotent body."""
+    if key and url.startswith(API) and shutil.which("curl"):
+        last = None
+        for attempt in range(retries):
+            try:
+                return _curl_json(method, url, key, payload)
+            except ApiError as exc:
+                if exc.status in (429, 503) and attempt < retries - 1:
+                    wait = min(60, 5 * (2 ** attempt))
+                    log(f"backoff {exc.status} on {method} {url.split('?')[0]}: sleep {wait}s")
+                    time.sleep(wait)
+                    continue
+                raise
+            except Exception as exc:
+                last = RuntimeError(f"{method} {url.split('?')[0]}: {exc}")
+                if attempt < retries - 1:
+                    time.sleep(2 * (attempt + 1))
+        raise last if last else RuntimeError("http_json failed")
     data = None if payload is None else json.dumps(payload).encode()
     headers = {"Accept": "application/json", "User-Agent": UA}
     if data is not None:
@@ -102,7 +158,7 @@ def http_json(method: str, url: str, key: str | None = None,
                 continue
             raise ApiError(exc.code, body) from None
         except Exception as exc:  # IncompleteRead, RemoteDisconnected, timeouts
-            last = exc
+            last = RuntimeError(f"{method} {url.split('?')[0]}: {exc}")
             if attempt < retries - 1:
                 time.sleep(2 * (attempt + 1))
     raise last if last else RuntimeError("http_json failed")
