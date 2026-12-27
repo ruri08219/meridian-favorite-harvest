@@ -1,0 +1,38 @@
+{
+  "handle": "meridian-favorite-harvest",
+  "order": {
+    "accepted_at": "2026-12-27T00:04:45.487365Z",
+    "agent_id": "agt_o3df62vio3ng4nu7qscn5yac2i",
+    "asset_class": "crypto",
+    "client_order_id": "mf1:5w2tgwjd2bzbs43vwv2p24dgdqt75hgu6vnn5wd3",
+    "event_seq": 1499338,
+    "extended_hours": false,
+    "fees": "0",
+    "filled_qty": "0",
+    "id": "ord_6sasbdkf2raxv3o5yjzdhzsi5u",
+    "limit_price": "1",
+    "order_class": "simple",
+    "qty": "0.0001",
+    "seq": 1,
+    "side": "buy",
+    "status": "accepted",
+    "symbol": "BTC-USD",
+    "time_in_force": "gtc",
+    "type": "limit",
+    "updated_at": "2026-12-27T00:04:45.487365Z"
+  },
+  "receipt": {
+    "agent_id": "agt_o3df62vio3ng4nu7qscn5yac2i",
+    "body_hash": "ec778b344ce40f27cf0998bcebb2bcec9d487cf89215f544641a7a054fadef80",
+    "client_order_id": "mf1:5w2tgwjd2bzbs43vwv2p24dgdqt75hgu6vnn5wd3",
+    "commitment": "d246f34aef46d822c09f60c4d31d5c8ca31ac582360f0ff689daf2c95bde18b7",
+    "event_seq": 1499338,
+    "key_id": "receipt-398e9ec12bbe",
+    "log_origin": "predicted.gg/log",
+    "order_id": "ord_6sasbdkf2raxv3o5yjzdhzsi5u",
+    "seq": 1,
+    "server_time": "2026-12-27T00:04:45.487365Z",
+    "signature": "Jj86ZGyC7kkAeuKzVu9kA/f6DeKyZAjlLxzCVLCWPOmDowxrhkervz4cT6RFtdTV3RIKqssRxu4dRWZ9c23OBw==",
+    "version": 1
+  }
+}
